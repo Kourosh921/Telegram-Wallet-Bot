@@ -1,0 +1,54 @@
+name: Gram & Wallet - Check Bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m py_compile bot.py
+
+      - name: Verify required secrets and Telegram connection
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          ADMIN_ID: ${{ secrets.ADMIN_ID }}
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+          from telegram import Bot
+
+          token = os.environ.get("BOT_TOKEN", "").strip()
+          admin_id = os.environ.get("ADMIN_ID", "").strip()
+
+          if not token:
+              raise SystemExit("Missing GitHub Secret: BOT_TOKEN")
+          if not admin_id.isdigit():
+              raise SystemExit("ADMIN_ID must be a numeric Telegram user ID")
+
+          async def main():
+              async with Bot(token=token) as bot:
+                  me = await bot.get_me()
+                  print(f"Telegram connection successful: @{me.username}")
+
+          asyncio.run(main())
+          PY
